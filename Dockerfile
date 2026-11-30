@@ -16,10 +16,10 @@ ARG DOTNET_VERSION=10.0
 # release; overridable at build time. The pin dictates the ffmpeg/VA-API stack, so it must
 # be new enough for the GPUs this image transcodes on — 10.10.7 carried jellyfin-ffmpeg
 # 7.0.2-9 (iHD 24.x), which cannot vaInitialize on Arc B-series (Battlemage, xe KMD).
-# Track the upstream release this tree is built from: 12.3 carries jellyfin-ffmpeg8 8.1.3-1
+# Track the upstream release this tree is built from: 12.4 carries jellyfin-ffmpeg8 8.1.3-1
 # (iHD 26.3.5, libva 2.24, libvpl 2.17) on trixie, the ffmpeg the 12.x arg builder targets and
 # the same major the distributed-transcoding workers run.
-ARG JELLYFIN_BASE=jellyfin/jellyfin:12.3
+ARG JELLYFIN_BASE=jellyfin/jellyfin:12.4
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS builder
 WORKDIR /src
