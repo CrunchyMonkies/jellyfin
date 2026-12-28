@@ -17,6 +17,8 @@ namespace Jellyfin.Controller.Tests.MediaEncoding
         private const string BothFilters = " -bsf:a noise=drop='lt(pts*tb\\,63.063)',aac_adtstoasc";
         private const string NoiseOnly = " -bsf:a noise=drop='lt(pts*tb\\,63.063)'";
         private const string AdtsOnly = " -bsf:a aac_adtstoasc";
+        private const string NegativeOnly = " -bsf:a noise=drop='gt(pts\\,nopts)*lt(pts\\,0)*lte(pts+d\\,0)',setts=pts='if(gt(TS\\,NOPTS)\\,max(TS\\,0)\\,TS)':dts='if(gt(TS\\,NOPTS)\\,max(TS\\,0)\\,TS)'";
+        private const string NegativeAndAdts = NegativeOnly + ",aac_adtstoasc";
         private const long DefaultSeekTicks = 630_630_000L;
         private const string DefaultFfmpegVersion = "5.0";
 
@@ -71,14 +73,23 @@ namespace Jellyfin.Controller.Tests.MediaEncoding
         [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "aac", BothFilters)]
         [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "hls", BothFilters)]
         [InlineData(TranscodingJobType.Progressive, "libx264", "copy", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "ts", AdtsOnly)]
-        [InlineData(TranscodingJobType.Hls, "copy", "copy", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "ts", AdtsOnly)]
-        [InlineData(TranscodingJobType.Hls, "libx264", "aac", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "ts", AdtsOnly)]
-        [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "wtv", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "ts", AdtsOnly)]
-        [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "ts", 0L, DefaultFfmpegVersion, "mp4", "ts", AdtsOnly)]
+        [InlineData(TranscodingJobType.Hls, "copy", "copy", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "ts", NegativeAndAdts)]
+        [InlineData(TranscodingJobType.Hls, "libx264", "aac", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "ts", NegativeAndAdts)]
+        [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "wtv", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "ts", NegativeAndAdts)]
+        [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "ts", 0L, DefaultFfmpegVersion, "mp4", "ts", NegativeAndAdts)]
         [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "ts", DefaultSeekTicks, "4.4.6", "mp4", "ts", AdtsOnly)]
         [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "ts", "ts", NoiseOnly)]
         [InlineData(TranscodingJobType.Hls, "libx264", "copy", "aac", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "mkv", NoiseOnly)]
         [InlineData(TranscodingJobType.Hls, "libx264", "copy", "ac3", "ts", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "ts", NoiseOnly)]
+        [InlineData(TranscodingJobType.Hls, "copy", "copy", "opus", "mkv", 0L, DefaultFfmpegVersion, "mp4", "mkv", NegativeOnly)]
+        [InlineData(TranscodingJobType.Hls, "copy", "libfdk_aac", "opus", "mkv", 0L, DefaultFfmpegVersion, "mp4", "mkv", NegativeOnly)]
+        [InlineData(TranscodingJobType.Hls, "copy", "copy", "opus", "mkv", DefaultSeekTicks, DefaultFfmpegVersion, "mp4", "mkv", NegativeOnly)]
+        [InlineData(TranscodingJobType.Hls, "copy", "copy", "flac", "mkv", 0L, DefaultFfmpegVersion, "mp4", "mkv", NegativeOnly)]
+        [InlineData(TranscodingJobType.Hls, "copy", "copy", "truehd", "mkv", 0L, DefaultFfmpegVersion, "mp4", "mkv", "")]
+        [InlineData(TranscodingJobType.Hls, "copy", "libfdk_aac", "truehd", "mkv", 0L, DefaultFfmpegVersion, "mp4", "mkv", NegativeOnly)]
+        [InlineData(TranscodingJobType.Hls, "copy", "copy", "opus", "mkv", 0L, DefaultFfmpegVersion, "ts", "mkv", "")]
+        [InlineData(TranscodingJobType.Hls, "copy", "copy", "opus", "mkv", 0L, "4.4.6", "mp4", "mkv", "")]
+        [InlineData(TranscodingJobType.Progressive, "copy", "copy", "opus", "mkv", 0L, DefaultFfmpegVersion, "mp4", "mkv", "")]
         public void AudioBitStreamArguments_AppliesGates(
             TranscodingJobType jobType,
             string outputVideoCodec,
