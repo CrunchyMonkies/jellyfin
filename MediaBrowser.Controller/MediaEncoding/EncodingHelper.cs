@@ -1588,13 +1588,14 @@ namespace MediaBrowser.Controller.MediaEncoding
         {
             var filters = new List<string>();
 
-            var noiseFilter = GetCopiedAudioTrimBsf(state);
+            var segmentFormat = GetSegmentFileExtension(segmentContainer).TrimStart('.');
+
+            // The seek trim already drops everything before zero.
+            var noiseFilter = GetCopiedAudioTrimBsf(state) ?? GetNegativeAudioTimestampBsf(state, segmentFormat);
             if (!string.IsNullOrEmpty(noiseFilter))
             {
                 filters.Add(noiseFilter);
             }
-
-            var segmentFormat = GetSegmentFileExtension(segmentContainer).TrimStart('.');
 
             // Apply aac_adtstoasc bitstream filter when media source is in mpegts.
             if (string.Equals(segmentFormat, "mp4", StringComparison.OrdinalIgnoreCase)
@@ -1641,6 +1642,34 @@ namespace MediaBrowser.Controller.MediaEncoding
                 CultureInfo.InvariantCulture,
                 "noise=drop='lt(pts*tb\\,{0:F3})'",
                 seekSeconds);
+        }
+
+        // Codec priming (Opus pre-skip, AAC encoder delay) or an edit list can start the audio before zero. With -copyts
+        // and frag_discont the fMP4 muxer writes that into tfdt, which is unsigned, and strict parsers (Media3 before
+        // 1.12) reject the wrapped value. Drop the packets that end before zero, and start the one that spans zero at
+        // zero, because it holds real audio. Don't use -avoid_negative_ts: it moves the whole run, including the video,
+        // so its segments would overlap the ones from a run restarted at a later position.
+        // Packets that start at zero or later, and those without a timestamp (nopts), are never touched. Some demuxers
+        // give no duration (ALAC in Matroska), so the end time alone can't decide.
+        // The noise bsf's drop= parameter requires ffmpeg >= 5.0.
+        private string GetNegativeAudioTimestampBsf(EncodingJobInfo state, string segmentFormat)
+        {
+            if (state.TranscodingType is not TranscodingJobType.Hls
+                || !state.IsVideoRequest
+                || !string.Equals(segmentFormat, "mp4", StringComparison.OrdinalIgnoreCase)
+                || _mediaEncoder.EncoderVersion < _minFFmpegNoiseBsfDrop)
+            {
+                return null;
+            }
+
+            // TrueHD has no priming, and the muxer needs the major sync in its first packet to write the init segment.
+            if (string.Equals(state.ActualOutputAudioCodec, "truehd", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            const string StartAtZero = "'if(gt(TS\\,NOPTS)\\,max(TS\\,0)\\,TS)'";
+            return "noise=drop='gt(pts\\,nopts)*lt(pts\\,0)*lte(pts+d\\,0)',setts=pts=" + StartAtZero + ":dts=" + StartAtZero;
         }
 
         public static string GetSegmentFileExtension(string segmentContainer)
